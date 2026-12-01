@@ -42,4 +42,4 @@ The strongest evidence usually combines complementary checks: perhaps an analyti
 
 Close the lesson by stating what you accept, what evidence supports that decision, and what remains uncertain. Record material agent suggestions that you accepted, rejected, or corrected. “The code ran” and “the tests passed” are observations; your job is to explain what those observations allow you to claim.
 
-By repeating this practice, you will become faster and more effective at turning mathematical understanding into reliable computational work, and better at recognizing when a polished result has not yet earned your trust. Like in verything, you will get better with practice. That is what the agent-driven activities in each lesson are meant to provide.
+By repeating this practice, you will become faster and more effective at turning mathematical understanding into reliable computational work, and better at recognizing when a polished result has not yet earned your trust. Like in everything, you will get better with practice. That is what the agent-driven activities in each lesson are meant to provide.
