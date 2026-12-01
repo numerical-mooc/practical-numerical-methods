@@ -1,321 +1,77 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
-# Module 3 modernization plan: Riding the wave
+# Module 3 modernization plan — Riding the wave
 
-**Status:** Proposal for review, dated 2026-10-01. This document combines the audits of the four imported lessons and proposes a coordinated modernization. It does not record adoption of the proposed scope, implement notebook changes, or supersede course decisions.
+**Updated December 1, 2026.** The working architecture is three lessons on conservation laws and numerical methods, followed by the Sod shock-tube capstone. Lesson 11 is finished and in the book index. Lessons 12, 13, and the capstone below are proposed development work. The imported notebooks still have the old four-lesson numbering.
 
-## 1. Purpose and governing question
+The module asks **what evidence makes a computed wave trustworthy?** Traffic gives learners two solutions they can predict on paper. First they use those solutions to judge where cars go. Then they use the same road and flux to investigate what a numerical method does near a discontinuity. Sod transfers those judgments to a system with several waves.
 
-Build the module around one question:
-
-> What evidence makes a numerical solution of a conservation law trustworthy when waves change direction, steepen, and form discontinuities?
-
-The module should develop four connected judgments: whether an update respects information propagation, whether it resolves a discontinuity adequately, whether the flux model satisfies its specification, and whether reconstruction improves accuracy without compromising admissibility. Conservation is essential throughout, but never sufficient evidence by itself.
-
-Preserve the traffic-flow narrative and the transition to the Sod shock-tube capstone. Keep the four existing lesson numbers and filenames during modernization; titles may change to express their investigations. The inherited name `13-a-better-model.ipynb` need not dictate a claim that its model is better.
-
-This plan follows [PNM-0001–0003, PNM-0005–0007](../DECISIONS.md), [Notebook-first code architecture](Notebook-First-Code-Architecture.md), and [Assessment and module-capstone design](Assessment-and-Capstone-Design.md). In particular:
-
-- Keep derivations, algorithms, and consequential intermediate states visible in executable notebooks.
-- Follow derive–reconstruct–specify–audit–explain, with one bounded agent activity serving each lesson's investigation.
-- Select complementary evidence for a stated purpose; avoid repeating a complete solver survey or diagnostic framework in every lesson.
-- Use public self-checks and selected Complete/Revise checkpoints; assess the capstone and lesson evidence together under the existing module scale.
-- Treat symbolic results, agent code, and library results as claims requiring inspection.
-
-## 2. Starting point, provenance, and boundaries
-
-### Preserved baselines
-
-| New-edition notebook | Legacy source in `../numerical-mooc/lessons/03_wave/` | Retained cells / code cells |
-| --- | --- | ---: |
-| [11-conservation-law.ipynb](../book/modules/03-wave/11-conservation-law.ipynb) | `03_01_conservationLaw.ipynb` | 54 / 17 |
-| [12-convection-schemes.ipynb](../book/modules/03-wave/12-convection-schemes.ipynb) | `03_02_convectionSchemes.ipynb` | 64 / 24 |
-| [13-a-better-model.ipynb](../book/modules/03-wave/13-a-better-model.ipynb) | `03_03_aBetterModel.ipynb` | 70 / 35 |
-| [14-muscl.ipynb](../book/modules/03-wave/14-muscl.ipynb) | `03_04_MUSCL.ipynb` | 59 / 14 |
-
-The imports removed copyright-header cells, CSS injection and explanatory cells, outputs, and execution counts. Retained source and metadata were preserved. Referenced figures are present, together with the unchanged legacy `traffic.py` needed by Lesson 14. These are source-faithful baselines, not publication-ready lessons.
-
-The evidence base is the supplied Lesson 11 audit and the Lesson 12–14 audits in the import conversation. Numerical findings below summarize those audit runs; they were not regenerated while writing this plan. The runs checked numerical kernels independently, not complete rendered notebook execution. Notebook schema validation was unavailable during import, and the Lesson 13 symbolic workflow was not executed because SymPy was unavailable. These gaps become explicit authoring checks rather than implied successes.
-
-### Prerequisites and unresolved sequencing
-
-Lesson 6 already introduces conservative differences and telescoping balance. Lesson 7 establishes directional dependence and constant-speed stability; Lesson 8 practices choosing evidence and comparing accuracy with work. Reuse those ideas without repeating their full development. Do not transfer a constant-speed perturbation proof unchanged to a nonlinear equation.
-
-Lessons 9 and 10 remain legacy or draft material. The [Module 2 traffic-capstone plan](Module-2-Traffic-Capstone-Plan.md) is a proposal, not an implemented prerequisite. Lesson 11 must therefore supply the short traffic-model bridge it needs, and Lesson 13 must include just enough symbolic-Python guidance to remain understandable if Lesson 9 has not yet been modernized.
-
-PNM-0006 reserves the full conservation-law treatment for Module 3. Its wording about the traffic application needs clarification if the Module 2 capstone proposal is accepted: Module 2 would use a restricted positive-characteristic-speed case; Module 3 develops control volumes, discontinuities, shock propagation, and general interface fluxes. Record that clarification only when adopted.
-
-The legacy `03_05_Sods_Shock_Tube.ipynb` is a separate coding exercise, not one of the four audited lessons. It was read for this plan's capstone bridge but has not received the same import and numerical audit. Its detailed modernization remains a separate work item.
-
-## 3. Coordinated learning progression
-
-| Lesson | Investigation | Main addition | Evidence learners own | Question carried forward |
-| --- | --- | --- | --- | --- |
-| 11 | Why can a conservative traffic update fail while cars move forward? | Integral balance and density-dependent information speed | A hand update, balance identity, wave-direction prediction, and two distinct failure diagnoses | How can a method handle both wave directions? |
-| 12 | Can a growing traffic jam be resolved sharply without impossible densities? | Shock-speed benchmark and a controlled comparison of conservative schemes | Exact-front prediction, matched-time error, bounds, and refinement | Can we reduce smearing without oscillations? |
-| 13 | Does a symbolic solution satisfy the model we intended to build? | Model specification and branch admissibility | Independent algebra, substitution residuals, physical constraints, and a conditional model verdict | What must be reconsidered when the flux changes? |
-| 14 | Can limited reconstruction improve resolution while retaining conservation and admissibility? | Cell averages, shared interface fluxes, minmod, and SSP RK2 | Reconstruction checks, stage-aware balance, smooth convergence, and shock diagnostics | What additional obligations arise for a system of conservation laws? |
-
-Keep this order. Lesson 13 provides a deliberate model-audit interlude; Lesson 14 must explicitly return to the quadratic LWR flux to isolate the numerical-method question. It must not silently inherit the cubic model or call that model validated.
-
-Allocate theory where it first enables a judgment. Lesson 11 distinguishes shocks from rarefactions qualitatively and explains the smoothness limitation of the chain rule. Lesson 12 derives the jump-speed relation and gives a short characteristic-compression explanation of the selected traffic shock. Lesson 14 introduces Riemann problems, entropy-admissible wave selection at the level needed to interpret them, and exact versus approximate numerical fluxes. A general weak-solution theory or a catalogue of entropy conditions is outside the core module.
-
-## 4. Lesson 11: physical balance and the limits of one-sided transport
-
-### Preserve and correct
-
-Preserve the progression from control-volume conservation to the traffic model, failed FTBS calculation, wave direction, and time-step restriction. Correct the surface-normal convention and replace “gradient” with “divergence” in the Gauss-theorem discussion. Make the one-dimensional balance central:
-
-\[
-\frac{d}{dt}\int_{x_L}^{x_R}\rho\,dx
-=F(\rho(x_L,t))-F(\rho(x_R,t)).
-\]
-
-Separate vehicle speed, flux, and characteristic speed:
-
-\[
-V(\rho)=V_{\max}(1-\rho/\rho_{\max}),\qquad
-F(\rho)=\rho V(\rho),\qquad
-a(\rho)=F'(\rho)=V_{\max}(1-2\rho/\rho_{\max}).
-\]
-
-Cars can move forward while disturbances propagate backward. For the concave quadratic flux, the downward stoplight jump produces a rarefaction; the rising ramp steepens. A shock is a discontinuity, not simply a large gradient. Integral balance remains meaningful when pointwise differentiation is unavailable.
-
-### Proposed investigation
-
-1. On paper, derive the balance with units and signs, calculate `F'`, and mark the wave-speed directions over the physical density interval.
-2. Reconstruct the conservative FTBS update. Connect its telescoping sum to Lesson 6 rather than presenting discrete conservation as new.
-3. Contrast a supported low-density calculation, a mixed-sign case with modest Courant magnitude, and a low-density case with an excessive time step. Use stated physical times and stop failed runs before overflow obscures the first defect.
-4. Check one nonuniform hand update, boundary-flux balance, finiteness, density bounds, and selected profiles. Never clip density to conceal failure.
-5. Explain supported behavior through the quadratic flux's secant slopes and nonnegative weights. Distinguish this bounds argument from a complete nonlinear stability or convergence theorem.
-
-The inherited high-density case violated density bounds after two steps; the excessive-CFL case did so after one. The reduced-density example remained bounded through 40 steps. These are candidate public failure demonstrations, not accuracy benchmarks.
-
-**Agent activity:** learners specify unexecuted diagnostic cells around their own update. The agent may not change the numerical method, clip values, or write the verdict. Learners explain which failure each check detects and why a small balance residual cannot rescue a failed run.
-
-**Exit criterion:** learners can distinguish a wrong stencil direction from an excessive time step and explain why conservation plus a plausible plot is insufficient. General interface fluxes and shock-speed calculations remain for subsequent lessons.
-
-## 5. Lesson 12: shock resolution, bounds, and controlled comparisons
-
-### Independent benchmark
-
-Retain the red-light problem with left density 5, right density 10, `u_max=1`, `rho_max=10`, and initial front at `x=3`. Derive the jump-speed relation from a balance around the moving discontinuity:
-
-\[
-s=\frac{F(\rho_R)-F(\rho_L)}{\rho_R-\rho_L}
-=-\frac12,\qquad x_s(t)=3-\frac12t.
-\]
-
-The characteristic speeds are 0 and −1; neither is the shock speed. State the time interval before boundaries invalidate the reference. Specify the point-sampling convention at the jump for these finite-difference comparisons; later finite-volume comparisons need cell averages instead.
-
-### Proposed investigation
-
-Make Lax–Friedrichs and Lax–Wendroff the core comparison. Derive each visibly and implement each once as a small notebook-local function. Retain MacCormack as a bounded extension whose distinct purpose is avoiding an explicit flux Jacobian, rather than a third complete investigation.
-
-Compare methods and CFL settings at the same physical time. The legacy 40-step runs reach `T=2` at nominal CFL 1 and `T=1` at nominal CFL 0.5, so they do not isolate time-step effects. Reducing the LF time step at fixed spacing also changes its numerical dissipation; explain why this is not an ordinary refinement of a fixed spatial operator.
-
-Use an exact-front overlay for position and shape, integrated absolute error for overall discrepancy, extrema for admissibility, and each method's numerical boundary flux for discrete balance. Refine a short aligned grid sequence at fixed nominal CFL. Record actual characteristic CFL throughout and distinguish nominal settings from achieved values.
-
-Prior audit maxima over the original histories were:
-
-| Method | Nominal CFL 1 | Nominal CFL 0.5 |
-| --- | ---: | ---: |
-| Lax–Friedrichs | 10.000 | 10.000 |
-| Lax–Wendroff | 10.840 | 11.158 |
-| MacCormack | 11.260 | 11.547 |
-
-The histories have different final times, so this table documents bounds violations, not a controlled accuracy ranking. All methods satisfied their discrete interior flux balances to roundoff. At nominal CFL 1, overshoots raised the actual maximum CFL to about 1.168 and 1.252 for LW and MacCormack. A finer grid reduced integrated error without eliminating overshoots in the tested cases.
-
-Qualify second-order accuracy as a smooth-solution property; do not expect a second-order shock convergence rate. Correct the Taylor expansion's stated expansion point, blanket claims against first-order methods, and MacCormack's predictor-boundary handling before reuse.
-
-**Agent activity:** draft a matched-time comparison harness, including a deliberate mismatched-time case that the harness must detect. The learner supplies verified update functions and owns execution and interpretation.
-
-**Exit criterion:** a verdict supported separately by conservation, error, and admissibility evidence. The unresolved sharpness-versus-oscillation problem motivates Lesson 14.
-
-## 6. Lesson 13: symbolic candidates and model admissibility
-
-### Turn the central defect into an explicit investigation
-
-Retain the proposed cubic flux as a candidate model:
-
-\[
-F(\rho)=u_{\max}\rho(1-A\rho-B\rho^2).
-\]
-
-Start with a model contract: endpoint values, coefficient units, positive interior density for the optimum, nonnegative and nonincreasing vehicle speed, an upper speed bound, and a true maximum of flux. Distinguish hypothetical parameter choices from measured observations. A more flexible formula is not automatically a more accurate model.
-
-Introduce dimensionless density `r=rho/rho_max`, speed ratio `k=u_star/u_max`, and coefficients `alpha=A*rho_max`, `beta=B*rho_max**2`. The jam condition becomes `alpha+beta=1`. On paper, combine the stationarity and prescribed-speed conditions to obtain
-
-\[
-A\rho^\star=2-3k.
-\]
-
-For the inherited `k=0.7`, the right-hand side is −0.1. A positive `A` necessarily gives a negative intended optimum. Independent algebra produced:
-
-| Branch | A | B | Implied optimum density |
-| --- | ---: | ---: | ---: |
-| Legacy selection | 0.014611 | 0.008539 | −6.844289 |
-| Other branch | −0.017111 | 0.011711 | 5.844289 |
-
-The selected curve's physical maximum instead occurs near density 5.703574 with speed `0.638889*u_max`. The other branch matches the desired positive-density optimum but initially increases vehicle speed, reaching `1.00625*u_max`. Neither satisfies the complete intended contract at 0.7.
-
-### Proposed investigation
-
-Use SymPy to produce candidates, then substitute every branch into the original equations and check physical constraints over the full density interval. Check whether stationary points are the intended maxima. Treat `A=0` separately because the elimination divides by `A`; do not infer existence or uniqueness merely by counting equations and unknowns.
-
-Preserve 0.7 as a deliberately examined failure. Follow it with one compatible parameter choice selected and verified in an authoring pilot. Do not silently change parameters to make the legacy claim appear correct. Reduce repeated pretty-printing cells and retain only the symbolic operations that advance the reasoning. Convert accepted coefficients explicitly to floating point for numerical work.
-
-Compare the accepted candidate with the quadratic model using one already-taught method in a regime supported by both fluxes, matched data and final times, and resolution checks. Recalculate `F'`, stencil suitability, and CFL. The legacy low-density FTBS run was bounded, but changing `rho_light` to 10 produced density about 10.164 after one step. “Only change the flux function” is therefore an incomplete numerical contract.
-
-Explain which quantities are held fixed in model comparisons: a fixed `u_star/u_max` does not remove proportional scaling of capacity with `u_max`. Different traffic evolution demonstrates model sensitivity, not empirical improvement. Validation against real traffic requires data beyond this lesson.
-
-**Agent activity:** learners write a model-admissibility specification; the agent drafts a branch audit. Require checks capable of rejecting both negative optimum density and the speed-bound violation. The learner verifies the algebra independently and accepts or rejects each candidate.
-
-**Exit criterion:** a defensible distinction among an algebraic solution, an admissible model, a verified numerical solution of that model, and an empirically validated model.
-
-## 7. Lesson 14: limited reconstruction with a justified time step
-
-### Establish the finite-volume contract
-
-Make the move from point values to cell averages explicit. Define cell faces, centers, physical cells, and ghost cells. The inherited code places 100 centers across the road but evolves only 98 interior entries, holding the end cells fixed; the modernization must remove this geometric ambiguity.
-
-Derive conservation from one numerical flux shared by adjacent cells. Show why the inherited first-order flux reproduces LF on a uniform grid. Distinguish exact Godunov flux, local Rusanov flux, and the legacy coefficient `dx/dt`. The inequality bounding wave speeds does not make these definitions interchangeable.
-
-**Recommended design for the modernized core:** use a wave-speed-based Rusanov flux for both constant and limited-linear reconstruction, with the same SSP RK2 integrator when isolating the effect of reconstruction. Retain the original LF/Euler equivalence as a short bridge. Keeping the numerical flux independent of the chosen step makes the spatial and temporal roles clearer. This recommendation needs a numerical pilot and acceptance; it is not an implemented change.
-
-For the quadratic scalar traffic flux, define the speed bound explicitly over the interface-state interval. Derive or cite a sufficient restriction for the exact reconstruction, flux, and time integrator used. Do not carry the first-order CFL setting over by analogy or claim a universal `C<=0.5` guarantee from experiments alone.
-
-### Reconstruction and time integration
-
-On paper, reconstruct a constant profile, a linear ramp, an extremum, and a jump. Show that a centered linear reconstruction preserves its cell average and that minmod chooses the smaller same-sign slope or zero. Use an unlimited reconstruction only as a short failure contrast. Correct the Godunov-theorem discussion: its linearity restriction matters; nonlinear limiting is not a contradiction of the theorem.
-
-Explain SSP RK2 as forward-Euler steps and averaging, with a restriction inherited from the chosen spatial update. Check intermediate stages as well as final states. The prior audit supplied a concrete regression case for the inherited scheme:
-
-```
-rho0 = [0., 0., 0., 5., 7., 7.]
-rho_max = 10; u_max = 1
-dx = dt = 0.04
-fixed endpoint values = (0., 7.)
-```
-
-One original MUSCL step gives a minimum density of `-0.101984375`. This is a public illustration of an overbroad guarantee, not a hidden assessment test. The successful red-light animation cannot establish general bounds preservation. Also fix integer-dtype truncation in `minmod()`.
-
-### Evidence with distinct purposes
-
-Use one smooth benchmark with an independently known solution and exact cell-average initialization to test convergence order. A periodic constant-speed translation is a suitable bounded verification case if its boundary treatment is introduced explicitly. Do not use the shock to prove second-order accuracy; limiters may also reduce local order near smooth extrema.
-
-Use the red-light case for front location, integrated cell-average error, density bounds, total variation, and stage-weighted boundary-flux balance. State what changing total variation means under the chosen boundary conditions rather than imposing an unqualified rule on every open-boundary problem.
-
-The original `T=1.2`, nominal-CFL-1 audit found:
-
-| Cells | LF/Euler integrated absolute error | Legacy MUSCL/RK2 integrated absolute error |
-| --- | ---: | ---: |
-| 100 | 0.253914 | 0.316284 |
-| 200 | 0.094544 | 0.134379 |
-| 400 | 0.047272 | 0.067196 |
-
-These errors use the exact cell averages of the shock at `x=2.4`. Both calculations remained bounded on that problem and conserved to roundoff, but the legacy MUSCL calculation had larger errors. Reconstruction and time integration both change in this comparison, so it does not isolate a limiter's effect or establish a general method ranking.
-
-**Agent activity:** review a bounded diagnostic implementation or consequential change. Require reconstruction checks, stage-aware balance, a known indexing defect, and the inherited negative-density counterexample. The learner supplies independent expectations and decides what is verified.
-
-**Exit criterion:** evidence for the chosen method's accuracy and admissibility within a stated contract, with the remaining limits of the scalar analysis explicit.
-
-## 8. Module-wide verification and code conventions
-
-Use consistent notation: `V` for vehicle speed, `a=F'` for scalar characteristic speed, `s` for shock speed, `F` for physical flux, and a visibly distinct numerical interface flux. Avoid using the same symbol for Courant number and reconstruction slope. Retain familiar names in small functions where this aids continuity, with explicit parameter meanings.
-
-| Evidence | Primary purpose | Limitation to state |
+| Position | Investigation | Evidence the learner can interpret |
 | --- | --- | --- |
-| Independent nonuniform one-step calculation | Signs, indexing, old-state use, flux formula | Does not establish long-time accuracy |
-| Constant-state preservation | Consistency and boundary implementation | Many defective schemes also pass |
-| Discrete boundary-flux balance | Shared-flux cancellation and bookkeeping | Does not validate the flux model or resolve the profile |
-| Bounds, finiteness, actual CFL, and stage checks | Expose unsupported or inadmissible evolution | Passing is not proof of sufficient accuracy |
-| Exact solution and matched-time comparison | Quantitative error for that benchmark | Must match point values or cell averages and boundary assumptions |
-| Controlled refinement | Resolution sensitivity and appropriate observed order | No assumed second-order rate across shocks |
-| Constraint and branch checks | Mathematical-model admissibility | Not validation against observations |
-| A known defect that a check detects | Sensitivity of the verification process | Not exhaustive correctness |
+| 11 · Conservation laws and traffic waves | Can an update conserve the number of cars and still put them in the wrong places? | Exact green-light fan, downstream vehicle count, and speed of the back of a red-light queue |
+| 12 · Finite volumes and numerical fluxes | How well does a conservative method resolve the growing queue? | Exact shock position, cell-average error, and any overshoot beyond jam density |
+| 13 · Limited reconstruction | Where does a slope help, and where should the scheme reduce it? | Hand-reconstructed face states, accuracy on a smooth wave, and resolution and bounds at the traffic shock |
+| Capstone · Sod’s first test | Can a candidate Euler solver resolve the waves and maintain physical states? | Independently checked density, velocity, pressure, and wave locations at a specified time |
 
-Use the update's own quadrature and boundary fluxes. In Lesson 11, sum over the nodes actually evolved. In Lesson 14, sum physical cell averages times cell width, excluding ghosts. For RK2, accumulate the half-weighted fluxes from both stages. Do not substitute a trapezoidal integral or final-state flux into an unrelated exact discrete identity.
+## Starting point in the current book
 
-Implement methods once per notebook with their bodies visible; avoid a general-purpose solver framework. A small explicit flux callable is justified when an experiment truly varies the flux. Do not move all algorithms into `src/` simply to shorten the notebooks. Reassess the imported `traffic.py`: either keep its two short definitions visible locally or graduate them deliberately to a tested standalone file under `src/` with the established download/import explanation. The present adjacent legacy file is a baseline dependency, not an accepted architecture decision.
+[Lesson 9](../book/modules/02-spacetime/09-1d-burgers.ipynb) already compares pointwise and conservative Burgers updates, checks the periodic mean, and distinguishes grid sensitivity from error against an exact solution. [Lesson 10](../book/modules/02-spacetime/10-traffic-flow.ipynb) already develops the quadratic traffic flux, plots speed and flux versus density, and tests a backward-flux update on an open road with positive characteristic speeds. Both include specification-driven numerical investigations. Module 3 can use those skills immediately. This division is recorded in [PNM-0006](../DECISIONS.md#pnm-0006-introduce-discrete-conservation-before-the-full-conservation-law-module).
 
-Use matched physical initial conditions and output times, float copies, explicit boundary conventions, and minimal state storage. Show selected static profiles by default. Keep animations only where motion adds information; include the final state and physical-time labels, avoid hidden plotting globals, and do not allow axis limits to hide failure.
+### What Lesson 11 now establishes
 
-For cost comparisons, report updated cells or nodes, steps, and flux/reconstruction stages separately. A two-stage method does more work per step, and a method with a Jacobian has different work from one without it. Do not present a raw stage count as an exact runtime ratio.
+- A fixed control volume gives the integral balance, the outward-flux signs, and the differential equation for smooth fields. The inviscid Burgers example motivates keeping the integral statement when a jump develops.
+- In the green-light problem, density 10 meets an empty road at $x=2$. With $u_{\max}=1$, the edges of the rarefaction reach 1.5 and 2.5 at $t=0.5$. The characteristic diagram and exact density profile give students a reference they can construct themselves.
+- The backward-flux update leaves that particular jump frozen. Both initial states have zero flux, so every numerical difference is zero. In the red-light problem, approach density 5 meets a stopped queue of density 10 at $x=3$. Counting cars gives the Rankine–Hugoniot speed $s=-0.5$ and the back of the queue reaches $x=2.4$ at $t=1.2$. The characteristic diagrams explain why one initial jump spreads and the other persists.
+- Classical Lax–Friedrichs uses both neighbors and produces the spreading green-light profile, with visible numerical diffusion. The optional two-step stencil sketch explores why densities occur in pairs for these initial data. The executable static plots and paper sketches serve the current output-free book and classroom workflow.
+- The closing activity delegates a matched-time downstream count on 80, 160, and 320 intervals. The learner predicts the exact count from the segment balance, specifies the measurement, audits the agent’s cells, and judges the result. Trapezoidal integration here estimates a physical observable from nodal samples. Lesson 12 will introduce a different discrete total when the unknowns become cell averages.
 
-## 9. Bridge to the Sod shock-tube capstone
+Use the [finished Lesson 11](../book/modules/03-wave/11-conservation-law.ipynb) as the source for notation, parameters, figures, and outcomes. Lesson 12 can begin with its final red-light prediction.
 
-Retain the capstone question already proposed in the assessment design:
+## Traffic material recovered from the legacy module
 
-> Does the candidate conservative solver resolve the Riemann problem without violating the governing physics?
+The [legacy module overview](https://github.com/numerical-mooc/numerical-mooc/tree/master/lessons/03_wave) identifies four traffic notebooks. The following choices are based on their initializers, update formulas, experiments, and closing challenges.
 
-The legacy exercise specifies a tube from −10 to 10 m, a diaphragm at zero, initial states `(rho,u,p)=(1,0,100000)` and `(0.125,0,10000)` in SI units, `gamma=1.4`, and output at `T=0.01 s`. It introduces the Richtmyer method. Preserve these source conditions as the starting point for a separate capstone audit; do not confuse pressures given in kN/m² with values in Pa or silently replace them with nondimensional textbook data.
+| Legacy source | What is worth carrying forward | Destination |
+| --- | --- | --- |
+| `03_01_conservationLaw.ipynb` | Its green-light initializer **ramps** up toward the light. The steepening ramp and eventual backward-stencil failure answer a different question from the frozen two-state example. Its separate excessive-CFL experiment illustrates how the speed bound changes with the model parameters. | Keep the ramp as an optional instructor demonstration. Use the actual wave-speed bound again when choosing the Lesson 12 step. Lessons 7, 9, and 10 already give students practice with CFL and steepening. |
+| `03_02_convectionSchemes.ipynb` | The red-light comparison asks whether a smaller step improves classical Lax–Friedrichs and whether a sharper second-order profile has impossible densities. Its closing challenge varies the density of traffic arriving at the queue. | Retain the resolution question and one unlimited scheme in Lesson 12. Keep the incoming-density challenge as a short transfer exercise. The odd–even question is already in Lesson 11. MacCormack and reversing its predictor direction remain optional comparisons. |
+| `03_03_aBetterModel.ipynb` | The quadratic model puts maximum flux at half jam density, where cars travel at half free-flow speed. The cubic asks whether another speed at capacity is compatible with the assumed speed–density curve. Changing the flux changes capacity, characteristic speeds, the CFL bound, and shock predictions. | Preserve the model question as an optional extension. The inherited choice of a positive root at a prescribed capacity speed of $0.7u_{\max}$ needs a physical branch audit before reuse. Check the density at the maximum, endpoints, monotonic vehicle speed, and the speed bound. Empirical claims require traffic data. The full SymPy exercise falls outside the three core lessons. |
+| `03_04_MUSCL.ipynb` | Its strongest progression is from a physical cell to two states meeting at each face, then to reconstruction, one-sided slopes, minmod, and staged time integration. It invites learners to try an interface flux on the green-light problem as well as the red-light shock. | Move cell geometry, shared fluxes, and the local Riemann problem into Lesson 12. Reserve reconstruction and time integration for Lesson 13. Reuse the face and slope diagrams after checking their indexing against the new code. |
 
-The four lessons do not yet teach the full Euler system. Supply an explicit capstone bridge covering:
+Two inexpensive questions deserve particular attention in authoring.
 
-- primitive and conserved states, `U=(rho, rho*u, E)`;
-- pressure `p=(gamma-1)*(E-(rho*u)**2/(2*rho))` and the energy convention;
-- the three-component flux and characteristic speeds `u-c`, `u`, `u+c`;
-- shock, contact, and rarefaction roles, and boundary conditions valid for the selected time interval;
-- positivity of density and pressure, including intermediate states;
-- an independently sourced exact Riemann reference, verified before learners use it, with the sampling convention matched to the candidate solver.
+1. **How does the incoming density change the queue speed?** For the lesson’s flux $F(\rho)=\rho(1-\rho/10)$ and a stopped right state of 10, the jump balance simplifies to $s=-\rho_L/10$ for $0<\rho_L<10$. Changing the left state from 5 to 2.5 halves the upstream shock speed, even though disturbances on the approach now travel downstream. Ask for the sign and position on paper before changing one input in Lesson 12. This checks whether learners distinguish vehicle speed, characteristic speed, and shock speed.
+2. **Does a smaller time step sharpen classical Lax–Friedrichs?** In the legacy comparison, the same step count at two Courant numbers also changes the final time. A short matched-time pilot at fixed spacing can isolate the effect. In classical LF the dissipation coefficient in the interface flux is $\Delta x/\Delta t$. Reducing the step also changes that coefficient. Keep this as an optional comparison if it adds evidence beyond the core shock plot.
 
-Recommend a bounded adversarial review of a supplied or agent-produced Richtmyer candidate, preserving the legacy method and introducing its two-step update transparently. Do not require learners to derive an exact Euler solver or implement a second full MUSCL solver for this first modernization. A MUSCL comparison can be an optional extension after the scalar-to-system issues are taught; scalar bounds arguments do not automatically protect Euler pressure.
+## Lesson 12 — from the road balance to a shared interface flux
 
-Require a model/interface specification, hand checks of variable conversion and flux, density/pressure checks, boundary-flux balances for all three conserved components, quantitative exact-solution comparison, and a short refinement study. Include one controlled defect or additional bounded case to prevent acceptance based on one familiar plot. The learner records material agent contributions and gives the final verdict.
+**Opening task.** Mark the known shock position at $t=1.2$ on a drawing of road cells. What density should a cell report if the back of the queue lies partway across it? Weight 5 and 10 by the lengths on either side of the shock. This introduces a cell average and supplies the exact comparison value for a cut cell. Choose fixed far-field data and a time before the waves reach the boundaries. Label the physical cells, faces, and any ghost cells explicitly.
 
-Pilot the reference calculation, wave-position extraction, error measures, grid ladder, and achievable tolerances before fixing the learner brief. Keep reference answers and controlled instructor material out of this public plan. Do not import or number the capstone as part of implementing the four lessons without that separate task being agreed.
+**First reviewable chunk.** Integrate the conservation law over one cell and write the update with one numerical flux per face. Have students cancel the shared flux for a pair of adjacent cells on paper. Recover the classical LF update from its interface flux on a uniform grid. Then introduce piecewise-constant reconstruction and the two-state problem at a face. A useful check is the green-light face: the exact fan has density 5 there and physical flux 2.5, even though both initial states have zero physical flux.
 
-## 10. Authoring sequence and acceptance gates
+**Second chunk.** Pilot a first-order Rusanov flux using a bound on $|F'|$ between the two adjacent states. Explain how this approximate flux differs from sampling the exact Godunov solution and from classical LF with coefficient $\Delta x/\Delta t$. Implement one unlimited comparison, the two-step Richtmyer form of Lax–Wendroff. Its half-step face prediction transfers directly to Sod. The legacy traffic notebook’s Jacobian-based Lax–Wendroff derivation and MacCormack predictor–corrector remain author references.
 
-### Stage A — agree the coordinated scope
+**Evidence and exit.** Compare the two core schemes at common physical times, spacing, initial cell averages, and boundary data. Overlay the exact shock, measure integrated absolute cell-average error, inspect extrema, and check cancellation against the boundary fluxes. Use a short refinement only where it helps distinguish a misplaced front from a broad or oscillatory transition. Students can delegate the comparison cells using their own exact reference and acceptance evidence. Their verdict should explain how a profile can get sharper while developing densities above 10. Pilot this contrast for the chosen grids and time steps before setting the exercise.
 
-Review the proposed lesson questions and boundaries, MacCormack's extension status, the model-audit role of Lesson 13, the Lesson 14 flux/time-step design, and the capstone bridge. Record consequential adopted choices in `DECISIONS.md`; keep pending choices visibly pending. Reconcile the Module 2 traffic boundary only if that capstone proposal is adopted.
+## Lesson 13 — reconstruction and limiting
 
-### Stage B — pilot the numerical evidence
+Start from Lesson 12’s first-order face states. Ask what slope a learner would draw in a cell inside a ramp, at an extremum, and next to a jump. Show how the two reconstructed endpoints preserve the cell average. Develop minmod from the two one-sided slopes and follow one pair of face states into the same Rusanov flux. Introduce the two forward-Euler stages and averaging in SSP RK2, including when boundary data must be applied.
 
-Reproduce the audit findings before using them as teaching examples. Establish exact-reference conventions, supported boundary/time intervals, finite-difference and finite-volume totals, and scale-aware floating-point tolerances. Verify the compatible cubic model and the new Lesson 14 stability contract. Select small experiment sets whose outcomes support the intended claims. Resolve failures before polishing prose; do not manufacture the expected outcome by clipping or selective plotting.
+Hold the flux, time integrator, and step policy fixed when comparing piecewise-constant and limited-linear reconstruction. Use smooth periodic translation with an independent cell-average reference to measure accuracy. Return to the red-light shock to judge smearing, overshoot, and front position. Include intermediate-stage bounds and the stage-weighted boundary flux in the audit. A small agent task can extend a learner’s hand checks to a short grid sequence and report where the evidence supports the claim.
 
-### Stage C — modernize Lessons 11 and 12
+The prior import audit gives two reasons to pilot this lesson. The inherited MUSCL step at $\Delta x=\Delta t=0.04$ with densities $[0,0,0,5,7,7]$ and fixed endpoints 0 and 7 produced a negative density. The inherited MUSCL/RK2 red-light run also had larger integrated error than its LF/Euler comparison on the tested grids. Those observations concern the old implementation. Reproduce them before using them in class. Establish a sufficient time-step restriction for the actual reconstruction, flux, and stages, and check that the limiter preserves floating-point slopes. A successful shock plot alone cannot establish bounds preservation or smooth second-order accuracy.
 
-Write the physical balance, failure diagnoses, shock benchmark, and controlled comparisons. Add learner reconstruction, bounded agent briefs, and verdict prompts. Review both lessons together so that conservation, CFL, and failure checks accumulate rather than restart. Keep outputs and execution counts empty in the working notebooks.
+## Capstone — Sod’s first shock-tube test
 
-### Stage D — modernize Lessons 13 and 14
+Carry the Richtmyer face predictor from Lesson 12 into the one-dimensional Euler system. The legacy assignment uses a tube on $[-10,10]$ m, a diaphragm at zero, $\gamma=1.4$, primitive states $(\rho,u,p)=(1,0,100000)$ and $(0.125,0,10000)$ in SI units, and $t=0.01$ s. Preserve those units when preparing the independent reference.
 
-Build the branch audit around independently derived constraints. Then return explicitly to the quadratic model and develop finite-volume reconstruction with justified boundaries and time integration. Keep the smooth convergence and shock experiments complementary. Review the four-lesson arc for workload, repeated explanations, and missing prerequisites.
+Introduce conserved density, momentum, and total energy per volume, the ideal-gas pressure recovery, the vector flux, and the wave speeds $u-c,u,u+c$. Ask learners to identify the rarefaction, contact, and shock in the reference. Specify what the candidate stores and match the comparison to that representation. Check pressure and density at intermediate and final states, balances of all three conserved quantities including boundary fluxes, and wave positions under refinement. Delegate a bounded review of the candidate solver. The final judgment and its independent evidence belong to the learner. A system MUSCL solver is an optional later extension. Align the assessed deliverable with the [capstone design](Assessment-and-Capstone-Design.md).
 
-### Stage E — develop the capstone separately
+## Development order and review gates
 
-Import and audit the legacy assignment, establish a reliable reference, draft the learner contract and Euler bridge, and pilot the adversarial-review workload. Align its evidence and rubric with PNM-0003. Grades reward a defensible audit and judgment, not extra methods or decorative output.
+1. **Pilot Lesson 12 on the red-light benchmark.** Establish grid geometry, exact cell averages, face and boundary signs, and matched-time runs. Review the opening derivation and one first-order step before adding Richtmyer and the comparison brief.
+2. **Pilot Lesson 13 using the accepted Lesson 12 flux.** Verify reconstruction on hand-worked profiles and the stage update on a small array. Select smooth and discontinuous tests with distinct purposes. Review the limiter explanation and time-step assumptions before writing the comparison activity.
+3. **Prepare Sod’s reference and candidate separately.** Verify units, wave locations, sampling, and tolerances before writing the learner brief. Check that a plausible defect can pass a visual inspection yet fail a specified physical or quantitative check.
+4. **Integrate each finished chapter.** The imported files for convection schemes, the cubic model, and MUSCL are available as authoring sources. Resolve the old 13/14 filenames and any dependent links when the replacement chapters are ready. Publish them in the new order. No learner needs the cubic notebook to proceed to MUSCL. Keep numerical steps visible in each notebook, validate and execute it from a fresh kernel, clear outputs, and inspect a MyST build before adding the chapter to the book index.
 
-### Stage F — validate and integrate the book
-
-For each notebook:
-
-- Preserve existing cell IDs and unrelated metadata; use triple-single-quoted docstrings for revised Python functions.
-- Validate JSON and notebook schema in an environment with the required dependencies.
-- Execute from a fresh kernel, including deliberate-failure demonstrations handled so the published notebook completes reliably; then clear outputs and counts.
-- Review code and narrative together, checking formulas, units, figures, physical times, links, and prerequisite claims.
-- Move bibliographic entries into `book/references.bib`, use MyST citations, and replace handwritten equation numbers with semantic labels and generated references.
-- Update obsolete kernel metadata and resolve dependency distribution deliberately. Preserve source attribution through repository-appropriate provenance and licensing rather than recreating removed per-notebook banners.
-- Verify that local assets and intended figure content survive rendering; replace inaccurate figures when the revised explanation requires it.
-- Add ready lessons to `book/myst.yml` deliberately, then build from `book/` with `npx --yes --package=mystmd@1.10.1 myst build --html` and inspect rendered mathematics, tables, figures, and cross-references.
-
-Full notebook execution, schema validation, and rendering are publication gates; the import checks alone do not satisfy them. No commit, push, or publication follows automatically from this plan.
-
-## 11. Completion criteria and scope limits
-
-The four-lesson modernization is complete when learners can trace each main claim from an independent expectation through a visible computation to appropriate evidence, with no unresolved mathematical or implementation defect undermining that claim. Each lesson must include one meaningful bounded agent activity and a learner-owned verdict, execute reliably, and meet the book's structural and rendering checks.
-
-The complete module additionally needs the independently reviewed Sod capstone and its explicit Euler bridge. Completion of the four lessons alone should not be reported as completion of that assessment work.
-
-Keep unstructured grids, multiple alternative Riemann solvers, WENO and other limiter catalogues, extensive symbolic-parameter classification, empirical traffic calibration, general entropy theory, and production solver architecture outside the core. They are possible later investigations, not prerequisites for a rigorous answer to this module's question.
-
-## Supporting references for authoring
-
-The current notebooks and their cited legacy sources remain the primary source record. During implementation, verify bibliographic details and add needed entries to the book bibliography. Two sources consulted during the Lesson 14 audit clarify consequential distinctions:
-
-- [Clawpack Riemann book: approximate solvers](https://www.clawpack.org/riemann_book/html/Approximate_solvers.html), for exact Godunov versus LF and local Rusanov constructions.
-- [Strong stability preserving methods](https://www.sspsite.org/), for the conditional relationship between forward-Euler properties and SSP time integration.
-
-These references support the method discussion; they do not certify the particular legacy implementation or replace the proposed numerical and analytical checks.
+Follow the [notebook-first architecture](Notebook-First-Code-Architecture.md) and the course’s [specification-driven delegation practice](../book/appendices/agent-use.md). The [Riemann book traffic chapter](https://faculty.washington.edu/rjl/riemann_book/Traffic_flow.html) serves as background reading for the wave patterns. Develop the course’s exposition, code, and characteristic plots independently. The original course notebooks remain the source for legacy exercises and attributed course figures.
