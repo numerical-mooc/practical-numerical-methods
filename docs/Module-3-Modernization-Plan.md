@@ -2,7 +2,7 @@
 
 # Module 3 modernization plan — Riding the wave
 
-**Updated December 1, 2026.** The working architecture is three lessons on conservation laws and numerical methods, followed by the Sod shock-tube capstone. Lesson 11 is finished and in the book index. Lessons 12, 13, and the capstone below are proposed development work. The imported notebooks still have the old four-lesson numbering.
+**Updated December 7, 2026.** Lessons 11 and 12 are in the book. Lesson 13 is in development, followed by Sod’s first shock-tube test. With two classes for the end of the module, use the first for the red-light comparison in Lesson 12. Open the second with reconstruction and minmod, demonstrate the worked traffic experiment, and reserve most of the meeting for starting Sod together. Students can carry out the controlled limiter comparison independently.
 
 The module asks **what evidence makes a computed wave trustworthy?** Traffic gives learners two solutions they can predict on paper. First they use those solutions to judge where cars go. Then they use the same road and flux to investigate what a numerical method does near a discontinuity. Sod transfers those judgments to a system with several waves.
 
@@ -10,7 +10,7 @@ The module asks **what evidence makes a computed wave trustworthy?** Traffic giv
 | --- | --- | --- |
 | 11 · Conservation laws and traffic waves | Can an update conserve the number of cars and still put them in the wrong places? | Exact green-light fan, downstream vehicle count, and speed of the back of a red-light queue |
 | 12 · Finite volumes and numerical fluxes | How well does a conservative method resolve the growing queue? | Exact shock position, cell-average error, and any overshoot beyond jam density |
-| 13 · Limited reconstruction | Where does a slope help, and where should the scheme reduce it? | Hand-reconstructed face states, accuracy on a smooth wave, and resolution and bounds at the traffic shock |
+| 13 · Limited reconstruction | Where does a slope help, and where should the scheme reduce it? | Hand-reconstructed face states, then shock resolution and density bounds with three choices of slope |
 | Capstone · Sod’s first test | Can a candidate Euler solver resolve the waves and maintain physical states? | Independently checked density, velocity, pressure, and wave locations at a specified time |
 
 ## Starting point in the current book
@@ -23,9 +23,9 @@ The module asks **what evidence makes a computed wave trustworthy?** Traffic giv
 - In the green-light problem, density 10 meets an empty road at $x=2$. With $u_{\max}=1$, the edges of the rarefaction reach 1.5 and 2.5 at $t=0.5$. The characteristic diagram and exact density profile give students a reference they can construct themselves.
 - The backward-flux update leaves that particular jump frozen. Both initial states have zero flux, so every numerical difference is zero. In the red-light problem, approach density 5 meets a stopped queue of density 10 at $x=3$. Counting cars gives the Rankine–Hugoniot speed $s=-0.5$ and the back of the queue reaches $x=2.4$ at $t=1.2$. The characteristic diagrams explain why one initial jump spreads and the other persists.
 - Classical Lax–Friedrichs uses both neighbors and produces the spreading green-light profile, with visible numerical diffusion. The optional two-step stencil sketch explores why densities occur in pairs for these initial data. The executable static plots and paper sketches serve the current output-free book and classroom workflow.
-- The closing activity delegates a matched-time downstream count on 80, 160, and 320 intervals. The learner predicts the exact count from the segment balance, specifies the measurement, audits the agent’s cells, and judges the result. Trapezoidal integration here estimates a physical observable from nodal samples. Lesson 12 will introduce a different discrete total when the unknowns become cell averages.
+- The closing activity delegates a matched-time downstream count on 80, 160, and 320 intervals. The learner predicts the exact count from the segment balance, specifies the measurement, audits the agent’s cells, and judges the result. Trapezoidal integration here estimates a physical observable from nodal samples. Lesson 12 introduces a different discrete total when the unknowns become cell averages.
 
-Use the [finished Lesson 11](../book/modules/03-wave/11-conservation-law.ipynb) as the source for notation, parameters, figures, and outcomes. Lesson 12 can begin with its final red-light prediction.
+Use the [finished Lesson 11](../book/modules/03-wave/11-conservation-law.ipynb) as the source for notation, parameters, figures, and outcomes. Lesson 12 opens with its final red-light prediction.
 
 ## Traffic material recovered from the legacy module
 
@@ -36,30 +36,44 @@ The [legacy module overview](https://github.com/numerical-mooc/numerical-mooc/tr
 | `03_01_conservationLaw.ipynb` | Its green-light initializer **ramps** up toward the light. The steepening ramp and eventual backward-stencil failure answer a different question from the frozen two-state example. Its separate excessive-CFL experiment illustrates how the speed bound changes with the model parameters. | Keep the ramp as an optional instructor demonstration. Use the actual wave-speed bound again when choosing the Lesson 12 step. Lessons 7, 9, and 10 already give students practice with CFL and steepening. |
 | `03_02_convectionSchemes.ipynb` | The red-light comparison asks whether a smaller step improves classical Lax–Friedrichs and whether a sharper second-order profile has impossible densities. Its closing challenge varies the density of traffic arriving at the queue. | Retain the resolution question and one unlimited scheme in Lesson 12. Keep the incoming-density challenge as a short transfer exercise. The odd–even question is already in Lesson 11. MacCormack and reversing its predictor direction remain optional comparisons. |
 | `03_03_aBetterModel.ipynb` | The quadratic model puts maximum flux at half jam density, where cars travel at half free-flow speed. The cubic asks whether another speed at capacity is compatible with the assumed speed–density curve. Changing the flux changes capacity, characteristic speeds, the CFL bound, and shock predictions. | Preserve the model question as an optional extension. The inherited choice of a positive root at a prescribed capacity speed of $0.7u_{\max}$ needs a physical branch audit before reuse. Check the density at the maximum, endpoints, monotonic vehicle speed, and the speed bound. Empirical claims require traffic data. The full SymPy exercise falls outside the three core lessons. |
-| `03_04_MUSCL.ipynb` | Its strongest progression is from a physical cell to two states meeting at each face, then to reconstruction, one-sided slopes, minmod, and staged time integration. It invites learners to try an interface flux on the green-light problem as well as the red-light shock. | Move cell geometry, shared fluxes, and the local Riemann problem into Lesson 12. Reserve reconstruction and time integration for Lesson 13. Reuse the face and slope diagrams after checking their indexing against the new code. |
+| `03_04_MUSCL.ipynb` | Its strongest progression is from a physical cell to two states meeting at each face, then to reconstruction, one-sided slopes, minmod, and staged time integration. It invites learners to try an interface flux on the green-light problem as well as the red-light shock. | Lesson 12 uses the cell geometry, shared fluxes, and local Riemann problem. Lesson 13 reuses the two reconstruction diagrams, the minmod rule, and the legacy two-stage time integration. |
 
-Two inexpensive questions deserve particular attention in authoring.
+The legacy red-light challenges have two different uses in this edition.
 
-1. **How does the incoming density change the queue speed?** For the lesson’s flux $F(\rho)=\rho(1-\rho/10)$ and a stopped right state of 10, the jump balance simplifies to $s=-\rho_L/10$ for $0<\rho_L<10$. Changing the left state from 5 to 2.5 halves the upstream shock speed, even though disturbances on the approach now travel downstream. Ask for the sign and position on paper before changing one input in Lesson 12. This checks whether learners distinguish vehicle speed, characteristic speed, and shock speed.
-2. **Does a smaller time step sharpen classical Lax–Friedrichs?** In the legacy comparison, the same step count at two Courant numbers also changes the final time. A short matched-time pilot at fixed spacing can isolate the effect. In classical LF the dissipation coefficient in the interface flux is $\Delta x/\Delta t$. Reducing the step also changes that coefficient. Keep this as an optional comparison if it adds evidence beyond the core shock plot.
+1. **How does the incoming density change the queue speed?** For the lesson’s flux $F(\rho)=\rho(1-\rho/10)$ and a stopped right state of 10, the jump balance simplifies to $s=-\rho_L/10$ for $0<\rho_L<10$. Changing the left state from 5 to 2.5 halves the upstream shock speed, even though disturbances on the approach now travel downstream. Lesson 12 closes with a paper prediction and a delegated comparison on 60 and 120 cells. This checks whether learners distinguish vehicle speed, characteristic speed, and shock speed.
+2. **Does a smaller time step sharpen classical Lax–Friedrichs?** In the legacy comparison, the same step count at two Courant numbers also changes the final time. A short matched-time pilot at fixed spacing can isolate the effect. In classical LF the dissipation coefficient in the interface flux is $\Delta x/\Delta t$. Reducing the step also changes that coefficient. Reserve this comparison for a future edition.
 
-## Lesson 12 — from the road balance to a shared interface flux
+## Lesson 12 — finite volumes and shock resolution
 
-**Opening task.** Mark the known shock position at $t=1.2$ on a drawing of road cells. What density should a cell report if the back of the queue lies partway across it? Weight 5 and 10 by the lengths on either side of the shock. This introduces a cell average and supplies the exact comparison value for a cut cell. Choose fixed far-field data and a time before the waves reach the boundaries. Label the physical cells, faces, and any ghost cells explicitly.
+[Lesson 12](../book/modules/03-wave/12-finite-volumes.ipynb) starts with a road segment cut by the exact shock and derives a shared face flux from the vehicle balance. Students obtain one exact Godunov flux from the green-light rarefaction. They then recover the Lesson 11 neighbor average using the classical Lax–Friedrichs face flux with speed $\Delta x/\Delta t$. The lesson mentions the local wave-speed choice in Rusanov’s method. The worked code uses classical Lax–Friedrichs and Richtmyer, the two-step Lax–Wendroff method used in the legacy Sod exercise.
 
-**First reviewable chunk.** Integrate the conservation law over one cell and write the update with one numerical flux per face. Have students cancel the shared flux for a pair of adjacent cells on paper. Recover the classical LF update from its interface flux on a uniform grid. Then introduce piecewise-constant reconstruction and the two-state problem at a face. A useful check is the green-light face: the exact fan has density 5 there and physical flux 2.5, even though both initial states have zero physical flux.
+On the red-light benchmark, both methods conserve the vehicle count to roundoff after accounting for the end fluxes. Richtmyer gives a smaller integrated absolute error and a peak density near 12, above the jam density of 10. This is the motivation for limiting. The closing agent task changes the approach density and asks learners to audit exact cell averages when the shock cuts a cell.
 
-**Second chunk.** Pilot a first-order Rusanov flux using a bound on $|F'|$ between the two adjacent states. Explain how this approximate flux differs from sampling the exact Godunov solution and from classical LF with coefficient $\Delta x/\Delta t$. Implement one unlimited comparison, the two-step Richtmyer form of Lax–Wendroff. Its half-step face prediction transfers directly to Sod. The legacy traffic notebook’s Jacobian-based Lax–Wendroff derivation and MacCormack predictor–corrector remain author references.
+## Lesson 13 — piecewise linear reconstruction with MUSCL
 
-**Evidence and exit.** Compare the two core schemes at common physical times, spacing, initial cell averages, and boundary data. Overlay the exact shock, measure integrated absolute cell-average error, inspect extrema, and check cancellation against the boundary fluxes. Use a short refinement only where it helps distinguish a misplaced front from a broad or oscillatory transition. Students can delegate the comparison cells using their own exact reference and acceptance evidence. Their verdict should explain how a profile can get sharper while developing densities above 10. Pilot this contrast for the chosen grids and time steps before setting the exercise.
+[Lesson 13](../book/modules/03-wave/13-muscl.ipynb) opens with a rising density profile and a full cell next to a jump. Learners tilt a line while preserving the cell average, see how an unrestricted slope can exceed the jam density, and use minmod to reconstruct two states at one face.
 
-## Lesson 13 — reconstruction and limiting
+### Chunk 1 — reconstruct the density at every face (drafted)
 
-Start from Lesson 12’s first-order face states. Ask what slope a learner would draw in a cell inside a ramp, at an extremum, and next to a jump. Show how the two reconstructed endpoints preserve the cell average. Develop minmod from the two one-sided slopes and follow one pair of face states into the same Rusanov flux. Introduce the two forward-Euler stages and averaging in SSP RK2, including when boundary data must be applied.
+Keep the four averages $[4,6,8,8]$, $\Delta x=0.1$ and $\Delta t=0.05$. At the middle face, constant reconstruction supplies $(6,8)$ and minmod supplies $(7,8)$. The classical Lax–Friedrichs flux changes from 0 to 0.85. Extend the paper example to all five faces using one ghost cell at each end, a loop over the physical cells, and two offset slices. Check the middle pair and its flux against the hand calculation. This is the indexing students need before advancing the solution.
 
-Hold the flux, time integrator, and step policy fixed when comparing piecewise-constant and limited-linear reconstruction. Use smooth periodic translation with an independent cell-average reference to measure accuracy. Return to the red-light shock to judge smearing, overshoot, and front position. Include intermediate-stage bounds and the stage-weighted boundary flux in the audit. A small agent task can extend a learner’s hand checks to a short grid sequence and report where the evidence supports the claim.
+### Chunk 2 — evolve the traffic with two-stage RK2 (next worked example)
 
-The prior import audit gives two reasons to pilot this lesson. The inherited MUSCL step at $\Delta x=\Delta t=0.04$ with densities $[0,0,0,5,7,7]$ and fixed endpoints 0 and 7 produced a negative density. The inherited MUSCL/RK2 red-light run also had larger integrated error than its LF/Euler comparison on the tested grids. Those observations concern the old implementation. Reproduce them before using them in class. Establish a sufficient time-step restriction for the actual reconstruction, flux, and stages, and check that the limiter preserves floating-point slopes. A successful shock plot alone cannot establish bounds preservation or smooth second-order accuracy.
+Reuse the Shu–Osher RK2 formulation from the legacy MUSCL lesson. Write $L(q)$ for the net numerical inflow per cell divided by the cell width. Take a forward-Euler step to $q^*=q^n+\Delta t L(q^n)$, then average the original state with a second forward-Euler step from $q^*$.
+
+$$
+q^{n+1}=\tfrac12 q^n+\tfrac12\left(q^*+\Delta t L(q^*)\right).
+$$
+
+Reapply the boundary data and recompute slopes, face states, and fluxes at the intermediate stage. Provide the implementation. Use the red-light case from Lesson 12 with 80 cells on $[0,4]$, densities 5 and 10, a jump at 3, and an exact shock at 2.4 at $t=1.2$. Pilot the 48-step setting first. Check both stages, and use the half-weighted boundary fluxes from both stages in the balance. If the step needs adjusting, rerun the comparisons at the agreed setting.
+
+Show one plot with exact cell averages, classical Lax–Friedrichs, Richtmyer, and MUSCL. Reuse the integrated absolute error, density extrema, and balance residual. Ask whether this calculation reduces smearing while keeping densities physical. Several parts of the algorithm change between these runs, so use the next investigation to isolate the effect of the slope.
+
+### Chunk 3 — does the limiter always help? (independent agent activity)
+
+Students predict the three reconstructions on a ramp and beside a jump. They write a compact brief commissioning three runs with zero slopes, unlimited centered slopes, and minmod. Hold the flux, RK2 integrator, initial data, boundary states, grid, time step, and observation time fixed. In particular, the zero-slope case uses RK2 here. The Lesson 12 Lax–Friedrichs run used a single forward-Euler update.
+
+Have the agent restate the controls and draft unexecuted comparison cells. Learners check the slope calculation and its use at both stages, execute the cells, and reproduce one reported measurement from a saved profile. Compare the profiles, extrema, and integrated errors. Ask what the limiter gains and what it costs, with a short agent record supporting the verdict. Close by asking how a face update changes when the conserved state contains mass, momentum, and energy.
 
 ## Capstone — Sod’s first shock-tube test
 
@@ -69,9 +83,16 @@ Introduce conserved density, momentum, and total energy per volume, the ideal-ga
 
 ## Development order and review gates
 
-1. **Pilot Lesson 12 on the red-light benchmark.** Establish grid geometry, exact cell averages, face and boundary signs, and matched-time runs. Review the opening derivation and one first-order step before adding Richtmyer and the comparison brief.
-2. **Pilot Lesson 13 using the accepted Lesson 12 flux.** Verify reconstruction on hand-worked profiles and the stage update on a small array. Select smooth and discontinuous tests with distinct purposes. Review the limiter explanation and time-step assumptions before writing the comparison activity.
-3. **Prepare Sod’s reference and candidate separately.** Verify units, wave locations, sampling, and tolerances before writing the learner brief. Check that a plausible defect can pass a visual inspection yet fail a specified physical or quantitative check.
-4. **Integrate each finished chapter.** The imported files for convection schemes, the cubic model, and MUSCL are available as authoring sources. Resolve the old 13/14 filenames and any dependent links when the replacement chapters are ready. Publish them in the new order. No learner needs the cubic notebook to proceed to MUSCL. Keep numerical steps visible in each notebook, validate and execute it from a fresh kernel, clear outputs, and inspect a MyST build before adding the chapter to the book index.
+1. **Check the reconstruction.** Verify the four-cell example, slopes on rising and falling ramps, and the pairing at both boundaries. Keep the teaching code visible in the notebook.
+2. **Pilot Chunks 2 and 3 together before polishing either.** The prior import audit found a negative density with the old MUSCL step for $[0,0,0,5,7,7]$, fixed endpoints 0 and 7, and $\Delta x=\Delta t=0.04$. It also found larger integrated error for legacy MUSCL/RK2 than LF/Euler on some grids. Recheck the actual implementation and step restriction. Record any failure at the stage where it occurs. Let the measured results determine the classroom claims.
+3. **Protect time for the Sod workshop.** Prepare the candidate and independent reference early. Work through one state conversion and flux by hand in class. Verify units, wave positions, sampling, and tolerances before issuing the capstone brief.
+4. **Integrate each finished chapter.** Validate the notebook, execute from a fresh kernel, clear outputs, and review the figures, mathematics, and cross-references in MyST before adding the chapter to the index.
+
+## Future edition
+
+- Add a smooth periodic translation test with exact cell averages and a grid sequence to investigate convergence order away from shocks.
+- Compare the classical Lax–Friedrichs coefficient with a local Rusanov speed bound and revisit the fixed-grid time-step question. Explore additional slope limiters if the comparison exposes a useful tradeoff.
+- Develop the strong-stability-preserving argument for RK2 and the sufficient forward-Euler restriction for the particular spatial discretization and boundary treatment.
+- Retain the legacy MacCormack and one-step Lax–Wendroff derivations, cubic traffic model audit, and a possible MUSCL extension to Euler as optional material for a longer offering.
 
 Follow the [notebook-first architecture](Notebook-First-Code-Architecture.md) and the course’s [specification-driven delegation practice](../book/appendices/agent-use.md). The [Riemann book traffic chapter](https://faculty.washington.edu/rjl/riemann_book/Traffic_flow.html) serves as background reading for the wave patterns. Develop the course’s exposition, code, and characteristic plots independently. The original course notebooks remain the source for legacy exercises and attributed course figures.
