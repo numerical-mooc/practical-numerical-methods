@@ -32,6 +32,7 @@ project:
     - title: "Module 3: Riding the wave"
       children:
         - file: modules/03-wave/11-conservation-law.ipynb
+        - file: modules/03-wave/12-finite-volumes.ipynb
     - title: Appendices
       children:
         - file: appendices/python-essentials.ipynb
