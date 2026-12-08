@@ -33,6 +33,8 @@ project:
       children:
         - file: modules/03-wave/11-conservation-law.ipynb
         - file: modules/03-wave/12-finite-volumes.ipynb
+        - file: modules/03-wave/13-muscl.ipynb
+        - file: modules/03-wave/14-sod-shock-tube.ipynb
     - title: Appendices
       children:
         - file: appendices/python-essentials.ipynb
